@@ -185,6 +185,13 @@ alter table enkg_life_groups alter column show_on_calendar set default true;
 alter table enkg_people add column if not exists edited_by text;
 alter table enkg_relationships add column if not exists married_on date;
 
+-- Formulir data jemaat (/data-jemaat): status pernikahan diisi sendiri oleh
+-- jemaat, walau pasangannya belum terdaftar. form_filled_at = terakhir mengisi.
+alter table enkg_people add column if not exists marital_status text check (marital_status in ('single', 'menikah'));
+alter table enkg_people add column if not exists married_on date;
+alter table enkg_people add column if not exists form_filled_at timestamptz;
+create index if not exists enkg_people_form_filled_idx on enkg_people (form_filled_at desc) where form_filled_at is not null;
+
 -- ── Tim pelayanan & anggotanya ───────────────────────────────────────────────
 create table if not exists enkg_teams (
   id          uuid primary key default gen_random_uuid(),

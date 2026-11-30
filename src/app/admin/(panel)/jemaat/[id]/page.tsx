@@ -19,6 +19,7 @@ import { getSession } from "@/lib/auth";
 import {
   GENDER_LABEL,
   LIFE_GROUP_SEGMENT_LABEL,
+  MARITAL_STATUS_LABEL,
   PERSON_STATUS_LABEL,
   TABLES,
   type ContactSubmission,
@@ -224,6 +225,12 @@ export default async function PersonPage({
                 </Detail>
               </div>
               <Detail label="Umur">{age !== null ? `${age} tahun` : null}</Detail>
+              <Detail label="Status pernikahan">
+                {person.marital_status &&
+                  [MARITAL_STATUS_LABEL[person.marital_status], person.married_on && `sejak ${formatCalendarDate(person.married_on)}`]
+                    .filter(Boolean)
+                    .join(", ")}
+              </Detail>
               <Detail label="WhatsApp">
                 {person.phone && (
                   <a href={whatsappLink(person.phone)} target="_blank" rel="noopener noreferrer" className="font-semibold text-navy-700 hover:underline">

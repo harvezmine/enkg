@@ -5,7 +5,17 @@ import { useState } from "react";
 import { Icon } from "./icons";
 
 /** `name` membedakan tombol yang muncul lebih dari sekali, mis. dua nomor rekening. */
-export function CopyButton({ value, label = "Salin nomor", name }: { value: string; label?: string; name?: string }) {
+export function CopyButton({
+  value,
+  label = "Salin nomor",
+  name,
+  className = "btn btn-light px-4 py-2.5 text-sm",
+}: {
+  value: string;
+  label?: string;
+  name?: string;
+  className?: string;
+}) {
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {
@@ -19,7 +29,7 @@ export function CopyButton({ value, label = "Salin nomor", name }: { value: stri
   };
 
   return (
-    <button type="button" onClick={copy} aria-live="polite" className="btn btn-light px-4 py-2.5 text-sm">
+    <button type="button" onClick={copy} aria-live="polite" className={className}>
       {copied ? (
         <>
           <Icon.check className="h-4 w-4 text-sun-400" /> Tersalin

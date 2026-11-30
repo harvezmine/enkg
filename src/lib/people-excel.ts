@@ -93,7 +93,7 @@ export async function buildExport(dir: Directory) {
   const rows = dir.people.map((person) => {
     const group = person.life_group_id ? index.groupsById.get(person.life_group_id) : undefined;
     const spouse = familyOf(person, dir.relationships, index.peopleById).find((member) => member.as === "pasangan");
-    const marriedOn = spouse ? dir.relationships.find((rel) => rel.id === spouse.relationshipId)?.married_on ?? null : null;
+    const marriedOn = (spouse ? dir.relationships.find((rel) => rel.id === spouse.relationshipId)?.married_on : null) ?? person.married_on ?? null;
     const teams = (index.membershipsByPerson.get(person.id) ?? [])
       .map((member) => {
         const team = index.teamsById.get(member.team_id);

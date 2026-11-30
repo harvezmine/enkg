@@ -86,17 +86,19 @@ function Calendar({
   min,
   max,
   startView,
+  openYear,
   onPick,
 }: {
   value: string;
   min?: string;
   max?: string;
   startView: View;
+  openYear?: number;
   onPick: (value: string) => void;
 }) {
   const today = todayWib();
   const base = value || (max && max < today ? max : today);
-  const [year, setYear] = useState(Number(base.slice(0, 4)));
+  const [year, setYear] = useState(value || !openYear ? Number(base.slice(0, 4)) : openYear);
   const [month, setMonth] = useState(Number(base.slice(5, 7)));
   const [view, setView] = useState<View>(value ? "day" : startView);
   const pageStart = Math.floor(year / 12) * 12;
@@ -268,9 +270,13 @@ export function DateInput({
   max,
   placeholder = "Pilih tanggal",
   startView = "day",
+  openYear,
   className,
+  triggerClassName,
   disabled,
   "aria-label": ariaLabel,
+  "aria-invalid": ariaInvalid,
+  "aria-describedby": ariaDescribedBy,
 }: {
   name?: string;
   id?: string;
@@ -283,9 +289,15 @@ export function DateInput({
   placeholder?: string;
   /** "year" untuk tanggal lahir: pilih tahun dulu, lalu bulan, lalu tanggal. */
   startView?: View;
+  /** Tahun yang dibuka pertama kali selama belum ada nilai, mis. tahun lahir yang umum. */
+  openYear?: number;
   className?: string;
+  /** Gaya tambahan untuk tombolnya, mis. formulir publik yang memakai kolom lebih besar. */
+  triggerClassName?: string;
   disabled?: boolean;
   "aria-label"?: string;
+  "aria-invalid"?: boolean;
+  "aria-describedby"?: string;
 }) {
   const [current, set, reset] = useControlled(value, defaultValue ?? "", onChange);
   const [open, setOpen] = useState(false);
@@ -311,15 +323,17 @@ export function DateInput({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={ariaLabel}
+        aria-invalid={ariaInvalid || undefined}
+        aria-describedby={ariaDescribedBy}
         onClick={() => setOpen(!open)}
-        className={cn(trigger, open && "border-navy-700 ring-4 ring-navy-700/10")}
+        className={cn(trigger, triggerClassName, open && "border-navy-700 ring-4 ring-navy-700/10")}
       >
         <span className={cn("truncate", !current && "text-ink-soft/70")}>{current ? formatCalendarDate(current) : placeholder}</span>
         <Icon.calendar className="h-[18px] w-[18px] shrink-0 text-ink-soft" />
       </button>
 
       <Popover open={open} anchor={button} panelRef={panel} onClose={() => setOpen(false)} title={ariaLabel ?? "Pilih tanggal"} minWidth={320}>
-        <Calendar value={current} min={min} max={max} startView={startView} onPick={pick} />
+        <Calendar value={current} min={min} max={max} startView={startView} openYear={openYear} onPick={pick} />
         <TypeDate onPick={pick} min={min} max={max} />
         <div className="flex items-center justify-between gap-2 border-t border-ink/8 px-3 py-2.5">
           {!required && current ? (

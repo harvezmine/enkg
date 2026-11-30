@@ -39,6 +39,7 @@ const NAV_GROUPS: { title?: string; items: NavItem[] }[] = [
     title: "Jemaat",
     items: [
       { href: "/admin/jemaat", label: "Data jemaat", short: "Jemaat", icon: Icon.addressBook },
+      { href: "/admin/formulir", label: "Formulir & QR", short: "Formulir", icon: Icon.qr },
       { href: "/admin/life-group", label: "Life Group", short: "Life Group", icon: Icon.home },
       { href: "/admin/pelayanan", label: "Pelayanan", short: "Pelayanan", icon: Icon.heartHandshake },
       { href: "/admin/materi", label: "Materi LG", short: "Materi", icon: Icon.news },

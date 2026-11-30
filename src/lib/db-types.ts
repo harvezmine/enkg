@@ -116,9 +116,18 @@ export type Person = {
   submission_id: string | null;
   /** "Admin" atau "Leader <nama>": siapa yang terakhir mengubah data ini. */
   edited_by: string | null;
+  /** Diisi sendiri lewat formulir data jemaat; null kalau belum diketahui. */
+  marital_status: MaritalStatus | null;
+  /** Tanggal menikah dari formulir, dipakai kalau pasangannya belum tercatat. */
+  married_on: string | null;
+  /** Terakhir mengisi formulir data jemaat. */
+  form_filled_at: string | null;
   created_at: string;
   updated_at: string;
 };
+
+export type MaritalStatus = "single" | "menikah";
+export const MARITAL_STATUS_LABEL: Record<MaritalStatus, string> = { single: "Single", menikah: "Menikah" };
 
 export type LifeGroup = {
   id: string;

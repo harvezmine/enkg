@@ -8,8 +8,10 @@ import { Icon } from "@/components/icons";
 import {
   LIFE_GROUP_ROLE_LABEL,
   LIFE_GROUP_SEGMENT_LABEL,
+  MARITAL_STATUS_LABEL,
   PERSON_STATUS_LABEL,
   type Gender,
+  type MaritalStatus,
   type LifeGroup,
   type Person,
 } from "@/lib/db-types";
@@ -40,6 +42,40 @@ function SaveButton({ pending }: { pending: boolean }) {
       {pending ? "Menyimpan…" : "Simpan"}
       {!pending && <Icon.check className="h-4 w-4" />}
     </button>
+  );
+}
+
+/** Status pernikahan; tanggal menikah hanya muncul kalau Menikah. */
+function MaritalFields({ status, marriedOn }: { status: MaritalStatus | null; marriedOn: string | null }) {
+  const [value, setValue] = useState<MaritalStatus | "">(status ?? "");
+  return (
+    <div className="grid gap-5 sm:grid-cols-2">
+      <Field label="Status pernikahan" htmlFor="marital_status" optional>
+        <div role="radiogroup" aria-label="Status pernikahan" className="grid grid-cols-2 gap-2">
+          <input type="hidden" name="marital_status" value={value} />
+          {(Object.keys(MARITAL_STATUS_LABEL) as MaritalStatus[]).map((option) => (
+            <button
+              key={option}
+              type="button"
+              role="radio"
+              aria-checked={value === option}
+              onClick={() => setValue(value === option ? "" : option)}
+              className={cn(
+                "rounded-xl border px-4 py-3 text-[15px] font-semibold transition",
+                value === option ? "border-navy-700 bg-navy-700 text-cream-100" : "border-ink/12 bg-white text-ink-soft hover:border-ink/25",
+              )}
+            >
+              {MARITAL_STATUS_LABEL[option]}
+            </button>
+          ))}
+        </div>
+      </Field>
+      {value === "menikah" && (
+        <Field label="Tanggal menikah" htmlFor="married_on" optional>
+          <DateInput id="married_on" name="married_on" defaultValue={marriedOn} max={todayWib()} startView="year" aria-label="Tanggal menikah" />
+        </Field>
+      )}
+    </div>
   );
 }
 
@@ -166,9 +202,10 @@ export function PersonEditor({
               <Input id="birth_place" name="birth_place" defaultValue={value("birth_place")} maxLength={80} placeholder="Jakarta" />
             </Field>
             <Field label="Tanggal lahir" htmlFor="birth_date" optional>
-              <DateInput id="birth_date" name="birth_date" defaultValue={value("birth_date")} max={todayWib()} startView="year" aria-label="Tanggal lahir" />
+              <DateInput id="birth_date" name="birth_date" defaultValue={value("birth_date")} max={todayWib()} startView="year" openYear={Number(todayWib().slice(0, 4)) - 30} aria-label="Tanggal lahir" />
             </Field>
           </div>
+          <MaritalFields status={person?.marital_status ?? null} marriedOn={person?.married_on ?? null} />
         </Group>
 
         <Group title="Kontak & tempat tinggal">

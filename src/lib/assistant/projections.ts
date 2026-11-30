@@ -49,6 +49,8 @@ export const FORBIDDEN_PERSON_FIELDS = [
   "joined_on",
   "baptized_on",
   "married_on",
+  "marital_status",
+  "form_filled_at",
   "submission_id",
   "edited_by",
   "life_group_id",

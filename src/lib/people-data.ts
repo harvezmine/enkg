@@ -106,3 +106,19 @@ export function teamChips(personId: string, index: DirectoryIndex) {
     .sort((a, b) => a.order - b.order)
     .map(({ label, lead }) => ({ label, lead }));
 }
+
+/**
+ * Tanggal menikah milik satu orang (dari formulir atau editor) ikut dicatat di
+ * relasi pasangannya yang belum bertanggal, supaya pengingat anniversary
+ * cukup dari satu tempat. Tanggal yang sudah ada di relasi tidak ditimpa.
+ */
+export async function syncMarriageDate(supabase: SupabaseClient, personId: string, marriedOn: string | null) {
+  if (!marriedOn) return;
+  const { error } = await supabase
+    .from(TABLES.relationships)
+    .update({ married_on: marriedOn })
+    .eq("kind", "pasangan")
+    .is("married_on", null)
+    .or(`person_id.eq.${personId},relative_id.eq.${personId}`);
+  if (error) console.error("[jemaat] syncMarriageDate:", error.message);
+}

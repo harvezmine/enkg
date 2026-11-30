@@ -14,6 +14,8 @@ export const DESTINATIONS: Destination[] = [
   { task: "semua data jemaat", href: "/admin/jemaat" },
   { task: "impor jemaat dari Excel", href: "/admin/jemaat/impor", steps: "unduh template, isi, unggah, cek, Simpan" },
   { task: "ekspor data jemaat ke Excel", href: "/admin/jemaat-excel/ekspor" },
+  { task: "link & QR code formulir data jemaat (diisi sendiri oleh jemaat), siapa saja yang sudah mengisi", href: "/admin/formulir" },
+  { task: "cetak poster QR formulir data jemaat", href: "/admin/formulir/cetak" },
   { task: "jemaat baru yang menunggu Life Group", href: "/admin/life-group" },
   { task: "buat Life Group baru", href: "/admin/life-group?baru=1" },
   { task: "semua Life Group", href: "/admin/life-group" },
@@ -66,7 +68,7 @@ export const ENTITY_LINKS = [
 ] as const;
 
 /** Rute unduhan (bukan halaman): dibuka sebagai tautan biasa, bukan navigasi klien. */
-export const DOWNLOAD_PATHS = ["/admin/jemaat-excel/ekspor", "/admin/jemaat-excel/template"];
+export const DOWNLOAD_PATHS = ["/admin/jemaat-excel/ekspor", "/admin/jemaat-excel/template", "/admin/formulir/qr"];
 
 const pathOf = (href: string) => href.split(/[?#]/)[0]!;
 /** Semua id di database berupa uuid. */

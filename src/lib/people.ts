@@ -100,6 +100,24 @@ export function upcomingBirthdays<T extends Pick<Person, "full_name" | "birth_da
 }
 
 /** "Hari ini", "Besok", "5 hari lagi" */
+/**
+ * Anniversary dari tanggal menikah milik satu orang (diisi lewat formulir),
+ * untuk yang pasangannya belum tercatat dengan tanggal. Pasangan yang sudah
+ * tercatat diingatkan lewat relasinya, jadi `partnered` dilewati.
+ */
+export function soloAnniversaries<P extends { id: string; married_on: string | null }>(
+  people: P[],
+  partnered: Set<string>,
+  today: string,
+  withinDays: number,
+) {
+  return people.flatMap((person) => {
+    if (!person.married_on || partnered.has(person.id)) return [];
+    const next = nextBirthday(person.married_on, today);
+    return next.daysUntil <= withinDays && next.turning >= 1 ? [{ person, next }] : [];
+  });
+}
+
 export function birthdayPhrase(daysUntil: number) {
   if (daysUntil === 0) return "Hari ini";
   if (daysUntil === 1) return "Besok";

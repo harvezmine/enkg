@@ -8,6 +8,7 @@ import { adminDb } from "@/lib/admin-auth";
 import { PEOPLE_BUCKET, PERSON_STATUS_LABEL, TABLES, type PersonStatus } from "@/lib/db-types";
 import { bool, nullable, text } from "@/lib/form-data";
 import { RELATION_AS_OPTIONS, isValidDate, phoneDigits, toStoredRelation, todayWib, type RelationAs } from "@/lib/people";
+import { syncMarriageDate } from "@/lib/people-data";
 import { notifyNewMember } from "@/lib/telegram/notify";
 
 import type { ActionState } from "./admin";
@@ -50,15 +51,20 @@ export async function savePerson(_prev: ActionState, fd: FormData): Promise<Acti
     birth_date: text(fd, "birth_date", 10),
     joined_on: text(fd, "joined_on", 10),
     baptized_on: text(fd, "baptized_on", 10),
+    married_on: text(fd, "married_on", 10),
   };
   const today = todayWib();
+  const marital = text(fd, "marital_status", 10);
 
   if (fullName.length < 2) return { status: "error", message: "Nama lengkap wajib diisi." };
   if (Object.values(dates).some((value) => value && !isValidDate(value))) {
-    return { status: "error", message: "Ada tanggal yang tidak valid. Periksa lagi tanggal lahir, bergabung, atau baptis." };
+    return { status: "error", message: "Ada tanggal yang tidak valid. Periksa lagi tanggal lahir, menikah, bergabung, atau baptis." };
   }
   if (dates.birth_date && dates.birth_date > today) {
     return { status: "error", message: "Tanggal lahir tidak boleh setelah hari ini." };
+  }
+  if (dates.married_on && dates.married_on > today) {
+    return { status: "error", message: "Tanggal menikah tidak boleh setelah hari ini." };
   }
   if (phone && !/^\d{8,15}$/.test(phoneDigits(phone))) {
     return { status: "error", message: "Nomor WhatsApp sepertinya belum lengkap. Tulis seperti 0812 3456 7890." };
@@ -84,6 +90,13 @@ export async function savePerson(_prev: ActionState, fd: FormData): Promise<Acti
     joined_on: nullable(dates.joined_on),
     baptized_on: nullable(dates.baptized_on),
     notes: nullable(text(fd, "notes", 4000)),
+    // Hanya dari editor admin (field-nya ada); form lain tidak menyentuh data pernikahan.
+    ...(fd.has("marital_status")
+      ? {
+          marital_status: marital === "single" || marital === "menikah" ? marital : null,
+          married_on: marital === "menikah" ? nullable(dates.married_on) : null,
+        }
+      : {}),
     edited_by: "Admin",
     // Asal kiriman Contact Us hanya dicatat saat data pertama kali dibuat.
     ...(!id && submissionId ? { submission_id: submissionId } : {}),
@@ -118,6 +131,8 @@ export async function savePerson(_prev: ActionState, fd: FormData): Promise<Acti
   if (previousPhoto && previousPhoto !== payload.photo_path && !sharedPhoto) {
     await supabase.storage.from(PEOPLE_BUCKET).remove([previousPhoto]);
   }
+
+  if (id && "married_on" in payload) await syncMarriageDate(supabase, data.id, payload.married_on ?? null);
 
   // Jemaat baru yang belum punya Life Group dikabarkan ke grup Telegram pengurus,
   // lengkap dengan tombol untuk langsung memasukkannya ke Life Group.
@@ -196,7 +211,13 @@ export async function addRelative(_prev: ActionState, fd: FormData): Promise<Act
   }
 
   const supabase = await adminDb();
-  const error = await linkRelatives(supabase, viewerId, relativeId, as, fd.getAll("also_parent").map(String), marriedOn || null);
+  // Tanggal menikah kosong: pakai yang pernah diisi salah satunya (mis. lewat formulir data jemaat).
+  let weddingDate = marriedOn || null;
+  if (as === "pasangan" && !weddingDate) {
+    const { data } = await supabase.from(TABLES.people).select("married_on").in("id", [viewerId, relativeId]).not("married_on", "is", null).limit(1);
+    weddingDate = (data?.[0]?.married_on as string | undefined) ?? null;
+  }
+  const error = await linkRelatives(supabase, viewerId, relativeId, as, fd.getAll("also_parent").map(String), weddingDate);
 
   if (error) {
     console.error("[jemaat] addRelative:", error);

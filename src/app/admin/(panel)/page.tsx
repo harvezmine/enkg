@@ -13,7 +13,7 @@ import {
   type Person,
   type Relationship,
 } from "@/lib/db-types";
-import { birthdayPhrase, formatDayMonth, nextBirthday, todayWib, upcomingBirthdays } from "@/lib/people";
+import { birthdayPhrase, formatDayMonth, nextBirthday, soloAnniversaries, todayWib, upcomingBirthdays } from "@/lib/people";
 import { selectAll, signPhotos } from "@/lib/people-data";
 import { formatDateTime } from "@/lib/utils";
 import { whatsappLink } from "@/lib/whatsapp";
@@ -30,7 +30,7 @@ export default async function AdminDashboard() {
   const head = (table: string) => supabase.from(table).select("id", { count: "exact", head: true });
   const now = new Date().toISOString();
 
-  const [baru, drafts, posts, upcoming, procon, recent, people, waiting, withBirthday, marriages] = await Promise.all([
+  const [baru, drafts, posts, upcoming, procon, recent, people, waiting, withBirthday, marriages, selfMarried] = await Promise.all([
     head(TABLES.submissions).eq("status", "baru"),
     head(TABLES.posts).eq("published", false),
     head(TABLES.posts).eq("published", true),
@@ -57,6 +57,16 @@ export default async function AdminDashboard() {
         .order("id")
         .range(from, to),
     ),
+    // Tanggal menikah yang diisi sendiri lewat formulir, pasangannya mungkin belum terdaftar.
+    selectAll<BirthdayPerson & Pick<Person, "married_on">>((from, to) =>
+      supabase
+        .from(TABLES.people)
+        .select("id, full_name, nickname, birth_date, photo_path, phone, married_on")
+        .not("married_on", "is", null)
+        .not("status", "in", "(pindah,tidak_aktif)")
+        .order("id")
+        .range(from, to),
+    ),
   ]);
 
   // Tabel jemaat bisa belum dibuat walau News sudah jalan; jangan sampai Ringkasan ikut error.
@@ -74,6 +84,8 @@ export default async function AdminDashboard() {
     : { data: [] as BirthdayPerson[] };
   const byId = new Map(((coupleRows ?? []) as BirthdayPerson[]).map((p) => [p.id, p]));
   const short = (p: BirthdayPerson) => p.nickname || p.full_name.split(" ")[0]!;
+  const partnered = new Set(marriages.data.flatMap((rel) => [rel.person_id, rel.relative_id]));
+  const solos = soloAnniversaries(selfMarried.data, partnered, today, BIRTHDAY_DAYS);
 
   const celebrations = [
     ...birthdays.map(({ person, daysUntil, turning, date }) => ({
@@ -105,6 +117,17 @@ export default async function AdminDashboard() {
         },
       ];
     }),
+    ...solos.map(({ person, next }) => ({
+      key: `s-${person.id}`,
+      kind: "anniversary" as const,
+      people: [person],
+      title: `${short(person)} & pasangan`,
+      daysUntil: next.daysUntil,
+      turning: next.turning,
+      date: next.date,
+      phone: person.phone,
+      message: `Selamat ulang tahun pernikahan ke-${next.turning}, ${short(person)}! Tuhan terus memberkati keluarga kalian.`,
+    })),
   ].sort((x, y) => x.daysUntil - y.daysUntil || x.title.localeCompare(y.title, "id"));
 
   const photos = await signPhotos(supabase, celebrations.slice(0, 12).flatMap((item) => item.people.map((p) => p.photo_path)));

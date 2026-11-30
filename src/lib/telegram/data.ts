@@ -3,7 +3,7 @@ import "server-only";
 import { getCalendarWindow, getSchedule } from "@/lib/calendar-data";
 import { TABLES, type ContactSubmission, type LifeGroupSegment, type Person } from "@/lib/db-types";
 import { addDays } from "@/lib/calendar";
-import { nextBirthday, phoneDigits, todayWib, upcomingBirthdays } from "@/lib/people";
+import { nextBirthday, phoneDigits, soloAnniversaries, todayWib, upcomingBirthdays } from "@/lib/people";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { whatsappLink } from "@/lib/whatsapp";
 
@@ -118,7 +118,23 @@ export async function anniversaryEntries(today: string, withinDays: number): Pro
     .not("married_on", "is", null)
     .limit(5000);
   if (error) console.error("[telegram] anniversaries:", error.message);
-  if (!rels?.length) return [];
+
+  // Tanggal menikah yang diisi sendiri lewat formulir, pasangannya belum tercatat.
+  const { data: selfMarried } = await supabase
+    .from(TABLES.people)
+    .select("id, full_name, nickname, married_on")
+    .not("married_on", "is", null)
+    .not("status", "in", "(pindah,tidak_aktif)")
+    .limit(5000);
+  const partnered = new Set((rels ?? []).flatMap((r) => [r.person_id, r.relative_id]));
+  type Solo = Pick<Person, "id" | "full_name" | "nickname" | "married_on">;
+  const solos = soloAnniversaries((selfMarried ?? []) as Solo[], partnered, today, withinDays).map(({ person, next }) => ({
+    couple: `${firstName(person)} & pasangan`,
+    date: next.date,
+    daysUntil: next.daysUntil,
+    years: next.turning,
+  }));
+  if (!rels?.length) return solos.sort((x, y) => x.daysUntil - y.daysUntil || x.couple.localeCompare(y.couple, "id"));
 
   const ids = [...new Set(rels.flatMap((r) => [r.person_id, r.relative_id]))];
   const { data: people } = await supabase.from(TABLES.people).select("id, full_name, nickname, gender, status").in("id", ids);
@@ -138,6 +154,7 @@ export async function anniversaryEntries(today: string, withinDays: number): Pro
       const [first, second] = b.gender === "L" && a.gender !== "L" ? [b, a] : [a, b];
       return [{ couple: `${firstName(first)} & ${firstName(second)}`, date: next.date, daysUntil: next.daysUntil, years: next.turning }];
     })
+    .concat(solos)
     .sort((x, y) => x.daysUntil - y.daysUntil || x.couple.localeCompare(y.couple, "id"));
 }
 
