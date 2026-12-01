@@ -27,6 +27,16 @@ const MARITAL = [
 
 type Errors = Partial<Record<MemberFormField, string>>;
 
+/** ID unik per isian (seperti nomor respons Google Form). */
+function newResponseId() {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6]! & 0x0f) | 0x40;
+  b[8] = (b[8]! & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
 function Field({ id, label, error, children }: { id: string; label: string; error?: string; children: ReactNode }) {
   return (
     <div>
@@ -52,7 +62,11 @@ export function MemberForm() {
   const [marital, setMarital] = useState("");
   const [dismissed, setDismissed] = useState<MemberFormState | null>(null);
   const [round, setRound] = useState(0);
+  const [responseId, setResponseId] = useState("");
   const form = useRef<HTMLFormElement>(null);
+
+  // Setiap kali formulir dibuka (atau "Isi untuk keluarga lain") = isian baru dengan ID baru.
+  useEffect(() => setResponseId(newResponseId()), [round]);
   const today = todayWib();
 
   // Kesalahan dari server (jarang: aturan di browser sama) ditampilkan di kolomnya.
@@ -95,6 +109,7 @@ export function MemberForm() {
         </span>
         <h2 className="font-display mt-5 text-2xl font-bold text-ink">Terima kasih{state.name ? `, ${state.name}` : ""}!</h2>
         <p className="mt-2 text-ink-soft">Datamu sudah kami terima.</p>
+        {state.number && <p className="tabular mt-1 text-xs text-ink-soft/70">No. {state.number}</p>}
         <div className="mt-8 grid gap-2">
           <button
             type="button"
@@ -122,6 +137,7 @@ export function MemberForm() {
       <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
         <input type="text" name="website" tabIndex={-1} autoComplete="off" />
       </div>
+      <input type="hidden" name="response_id" value={responseId} />
 
       <Field id="f-full_name" label="Nama lengkap" error={errors.full_name}>
         <input

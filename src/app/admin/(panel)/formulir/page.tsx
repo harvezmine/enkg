@@ -7,34 +7,30 @@ import { AdminPageHeader, Badge, Card, EmptyState, SectionTitle } from "@/compon
 import { Icon } from "@/components/icons";
 import { adminDb } from "@/lib/admin-auth";
 import { TABLES, type Person } from "@/lib/db-types";
-import { conflictPrefix, createdByForm } from "@/lib/member-form";
+import { findSamePerson, responseNumber } from "@/lib/member-form";
 import { displayUrl, memberFormUrl, qrSvg } from "@/lib/member-form-link";
-import { formatDateShort, formatTime, isoDateWib } from "@/lib/utils";
+import { selectAll } from "@/lib/people-data";
+import { formatDateShort, formatTime } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Formulir & QR" };
 
-type Entry = Pick<Person, "id" | "full_name" | "created_at" | "form_filled_at" | "notes">;
-
-/** Baru (dibuat dari formulir), perlu dicek (ada isian yang beda dari data lama), atau sekadar dilengkapi. */
-function entryState(entry: Entry) {
-  if (createdByForm(entry)) return { label: "Baru", tone: "green" as const };
-  if (entry.notes?.includes(conflictPrefix(isoDateWib(entry.form_filled_at!)))) return { label: "Cek catatan", tone: "sun" as const };
-  return { label: "Dilengkapi", tone: "gray" as const };
-}
+type Row = Pick<Person, "id" | "full_name" | "nickname" | "phone" | "birth_date" | "form_filled_at">;
 
 export default async function FormulirPage() {
   const supabase = await adminDb();
   const url = await memberFormUrl();
-  const [svg, { data, error }] = await Promise.all([
+  const [svg, { data: people, error }] = await Promise.all([
     qrSvg(url),
-    supabase
-      .from(TABLES.people)
-      .select("id, full_name, created_at, form_filled_at, notes")
-      .not("form_filled_at", "is", null)
-      .order("form_filled_at", { ascending: false })
-      .limit(60),
+    selectAll<Row>((from, to) =>
+      supabase.from(TABLES.people).select("id, full_name, nickname, phone, birth_date, form_filled_at").order("id").range(from, to),
+    ),
   ]);
-  const entries = (data ?? []) as Entry[];
+  // Setiap isian = data baru. Yang mirip data lain hanya ditandai; admin yang memutuskan.
+  const entries = people
+    .filter((person) => person.form_filled_at)
+    .sort((a, b) => b.form_filled_at!.localeCompare(a.form_filled_at!))
+    .slice(0, 100)
+    .map((entry) => ({ entry, same: findSamePerson(entry, people) }));
 
   return (
     <>
@@ -75,23 +71,21 @@ export default async function FormulirPage() {
           entries.length > 0 && (
             <Card>
               <ul className="divide-y divide-ink/6">
-                {entries.map((entry) => {
-                  const state = entryState(entry);
-                  return (
-                    <li key={entry.id}>
-                      <Link href={`/admin/jemaat/${entry.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2.5 transition hover:bg-cream-50">
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-semibold text-ink">{entry.full_name}</span>
-                          <span className="tabular text-xs text-ink-soft">
-                            {formatDateShort(entry.form_filled_at)}, {formatTime(entry.form_filled_at)}
-                          </span>
+                {entries.map(({ entry, same }) => (
+                  <li key={entry.id}>
+                    <Link href={`/admin/jemaat/${entry.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2.5 transition hover:bg-cream-50">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold text-ink">{entry.full_name}</span>
+                        <span className="tabular block truncate text-xs text-ink-soft">
+                          No. {responseNumber(entry.id)} · {formatDateShort(entry.form_filled_at)}, {formatTime(entry.form_filled_at)}
+                          {same && ` · mirip ${same.full_name}`}
                         </span>
-                        <Badge tone={state.tone}>{state.label}</Badge>
-                        <Icon.arrowRight className="h-4 w-4 shrink-0 text-ink-soft" />
-                      </Link>
-                    </li>
-                  );
-                })}
+                      </span>
+                      {same && <Badge tone="sun">Mungkin dobel</Badge>}
+                      <Icon.arrowRight className="h-4 w-4 shrink-0 text-ink-soft" />
+                    </Link>
+                  </li>
+                ))}
               </ul>
             </Card>
           )

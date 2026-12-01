@@ -1,12 +1,13 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
+
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 
 import { TABLES } from "@/lib/db-types";
-import { findSelf, newPersonRow, parseMemberForm, updateForExisting, type IntakeCandidate, type MemberFormField } from "@/lib/member-form";
+import { newPersonRow, parseMemberForm, responseIdOf, responseNumber, type MemberFormField } from "@/lib/member-form";
 import { todayWib } from "@/lib/people";
-import { selectAll, syncMarriageDate } from "@/lib/people-data";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type MemberFormState = {
@@ -15,6 +16,8 @@ export type MemberFormState = {
   fieldErrors?: Partial<Record<MemberFormField, string>>;
   /** Nama depan untuk ucapan terima kasih. */
   name?: string;
+  /** Nomor isian, mis. "7F3K2A9C". */
+  number?: string;
 };
 
 /*
@@ -37,14 +40,12 @@ async function overLimit() {
   return recent.length > MAX_PER_WINDOW;
 }
 
-const COLUMNS = "id, full_name, nickname, phone, birth_date, address, marital_status, married_on, notes";
-
+/** Setiap isian menjadi satu data jemaat baru, ber-id sama dengan ID isiannya. */
 export async function submitMemberForm(_prev: MemberFormState, formData: FormData): Promise<MemberFormState> {
   // Honeypot: bot mengisi field tersembunyi ini, manusia tidak.
   if (String(formData.get("website") ?? "").trim()) return { status: "success" };
 
-  const today = todayWib();
-  const parsed = parseMemberForm((key) => formData.get(key), today);
+  const parsed = parseMemberForm((key) => formData.get(key), todayWib());
   if (!parsed.ok) return { status: "error", fieldErrors: parsed.fieldErrors, message: "Lengkapi isian yang ditandai." };
   if (await overLimit()) return { status: "error", message: "Terlalu banyak kiriman. Coba lagi beberapa menit lagi." };
 
@@ -53,28 +54,16 @@ export async function submitMemberForm(_prev: MemberFormState, formData: FormDat
   }
 
   const { values } = parsed;
-  const firstName = values.full_name.split(" ")[0];
+  const id = responseIdOf(formData.get("response_id"), randomUUID);
   try {
-    const supabase = createAdminClient();
-    const people = await selectAll<IntakeCandidate>((from, to) =>
-      supabase.from(TABLES.people).select(COLUMNS).order("id").range(from, to),
-    );
-    if (people.error) throw people.error;
-
-    const now = new Date().toISOString();
-    const self = findSelf(values, people.data);
-    const { error } = self
-      ? await supabase.from(TABLES.people).update(updateForExisting(values, self, now, today).patch).eq("id", self.id)
-      : await supabase.from(TABLES.people).insert(newPersonRow(values, now));
-    if (error) throw error;
-    // Tanggal lama menang kalau berbeda (isian publik tidak menimpa data).
-    if (self) await syncMarriageDate(supabase, self.id, self.married_on ?? values.married_on);
+    const { error } = await createAdminClient().from(TABLES.people).insert(newPersonRow(id, values, new Date().toISOString()));
+    // 23505: ID isian ini sudah tersimpan (tombol Kirim tertekan dua kali). Data tidak ditimpa.
+    if (error && error.code !== "23505") throw error;
 
     revalidatePath("/admin");
     revalidatePath("/admin/jemaat");
     revalidatePath("/admin/formulir");
-    if (self) revalidatePath(`/admin/jemaat/${self.id}`);
-    return { status: "success", name: firstName };
+    return { status: "success", name: values.full_name.split(" ")[0], number: responseNumber(id) };
   } catch (error) {
     console.error("[data-jemaat] gagal menyimpan:", (error as { message?: string }).message ?? error);
     return { status: "error", message: "Maaf, data belum tersimpan. Coba lagi sebentar." };

@@ -1,11 +1,11 @@
 import type { MaritalStatus, Person } from "./db-types";
-import { formatCalendarDate, isValidDate, phoneDigits } from "./people";
+import { isValidDate, phoneDigits } from "./people";
 
 /*
  * Formulir data jemaat publik (/data-jemaat). Murni, tanpa database: dipakai
  * di browser untuk cek isian sebelum dikirim, dan lagi di server sebelum
- * disimpan. Data yang sudah ada TIDAK pernah ditimpa dari formulir publik;
- * isian kosong dilengkapi, yang berbeda dicatat di catatan pengurus.
+ * disimpan. Seperti Google Form: setiap isian menjadi data baru dan data
+ * lama tidak pernah diubah dari formulir publik.
  */
 
 export const MEMBER_FORM_FIELDS = ["full_name", "birth_date", "address", "phone", "marital_status", "married_on"] as const;
@@ -78,25 +78,56 @@ export function parseMemberForm(get: (key: string) => unknown, today: string): P
   };
 }
 
-/* ── Mencari data lama orang yang sama ────────────────────────────────────── */
+/* ── ID isian ──────────────────────────────────────────────────────────────── */
 
-export type IntakeCandidate = Pick<
-  Person,
-  "id" | "full_name" | "nickname" | "phone" | "birth_date" | "address" | "marital_status" | "married_on" | "notes"
->;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Setiap kali formulir dibuka, browser membuat ID unik (seperti nomor respons
+ * Google Form). ID itu menjadi id data jemaatnya, jadi tombol Kirim yang
+ * tertekan dua kali tetap satu data, sedangkan isian baru selalu data baru.
+ */
+export function responseIdOf(raw: unknown, fallback: () => string) {
+  const value = String(raw ?? "").trim();
+  return UUID.test(value) ? value.toLowerCase() : fallback();
+}
+
+/** Nomor isian yang ditampilkan: 8 karakter pertama ID, mis. "7F3K2A9C". */
+export const responseNumber = (id: string) => id.slice(0, 8).toUpperCase();
+
+export function newPersonRow(id: string, values: MemberFormValues, now: string) {
+  return {
+    id,
+    full_name: values.full_name,
+    birth_date: values.birth_date,
+    address: values.address,
+    phone: values.phone,
+    marital_status: values.marital_status,
+    married_on: values.married_on,
+    status: "aktif" as const,
+    edited_by: FORM_EDITOR,
+    form_filled_at: now,
+  };
+}
+
+export const FORM_EDITOR = "Formulir data jemaat";
+
+/* ── Kemungkinan dobel (hanya ditandai, tidak pernah digabung otomatis) ───── */
+
+type Comparable = Pick<Person, "id" | "full_name" | "nickname" | "phone" | "birth_date">;
 
 const words = (value: string) =>
   value
     .toLocaleLowerCase("id")
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^\p{L}\p{N}\s]/gu, " ")
     .split(/\s+/)
     .filter(Boolean);
 
 /**
- * Nama di formulir dianggap orang yang sama bila nama depannya sama, salah
- * satu nama memuat semua kata nama lainnya, atau sama dengan panggilannya.
+ * Nama dianggap orang yang sama bila nama depannya sama, salah satu nama
+ * memuat semua kata nama lainnya, atau sama dengan panggilannya.
  * "Rafael Isaac" ≈ "Rafael Josh Isaac"; "Kezia Santoso" ≠ "Budi Santoso".
  */
 export function sameName(formName: string, person: Pick<Person, "full_name" | "nickname">) {
@@ -111,81 +142,19 @@ export function sameName(formName: string, person: Pick<Person, "full_name" | "n
 }
 
 /**
- * Orang yang sama di database: nomor HP sama DAN namanya cocok (satu nomor
- * bisa dipakai sekeluarga), atau nama persis sama DAN tanggal lahir sama
- * (nomornya sudah ganti). Selain itu dianggap orang baru.
+ * Data lain yang kemungkinan orang yang sama: nomor HP sama DAN nama cocok
+ * (satu nomor bisa dipakai sekeluarga), atau nama persis sama DAN tanggal
+ * lahir sama. Dipakai admin untuk menandai "Mungkin dobel".
  */
-export function findSelf(values: Pick<MemberFormValues, "full_name" | "phone" | "birth_date">, people: IntakeCandidate[]) {
-  const digits = phoneDigits(values.phone);
-  const byPhone = people.filter((person) => person.phone && phoneDigits(person.phone) === digits && sameName(values.full_name, person));
-  if (byPhone.length) {
-    const key = words(values.full_name).join(" ");
-    return byPhone.find((person) => words(person.full_name).join(" ") === key) ?? byPhone.find((p) => p.birth_date === values.birth_date) ?? byPhone[0]!;
+export function findSamePerson(entry: Comparable, people: Comparable[]) {
+  const others = people.filter((person) => person.id !== entry.id);
+  if (entry.phone) {
+    const digits = phoneDigits(entry.phone);
+    const byPhone = others.find((person) => person.phone && phoneDigits(person.phone) === digits && sameName(entry.full_name, person));
+    if (byPhone) return byPhone;
   }
-  const key = words(values.full_name).join(" ");
-  return people.find((person) => words(person.full_name).join(" ") === key && person.birth_date === values.birth_date) ?? null;
-}
-
-/* ── Perubahan yang disimpan ──────────────────────────────────────────────── */
-
-export const FORM_EDITOR = "Formulir data jemaat";
-
-/** Awal baris catatan untuk isian yang berbeda dari data lama, mis. "Formulir 1 Desember 2026:". */
-export const conflictPrefix = (day: string) => `Formulir ${formatCalendarDate(day)}:`;
-
-export function newPersonRow(values: MemberFormValues, now: string) {
-  return {
-    full_name: values.full_name,
-    birth_date: values.birth_date,
-    address: values.address,
-    phone: values.phone,
-    marital_status: values.marital_status,
-    married_on: values.married_on,
-    status: "aktif" as const,
-    edited_by: FORM_EDITOR,
-    // created_at sama persis dengan form_filled_at = dibuat dari formulir (lihat /admin/formulir).
-    created_at: now,
-    form_filled_at: now,
-  };
-}
-
-/** Dibuat dari formulir dan belum pernah mengisi ulang. */
-export const createdByForm = (person: Pick<Person, "created_at" | "form_filled_at">) =>
-  Boolean(person.form_filled_at) && new Date(person.created_at).getTime() === new Date(person.form_filled_at!).getTime();
-
-const sameText = (a: string, b: string) => words(a).join(" ") === words(b).join(" ");
-
-/**
- * Isian untuk orang yang sudah ada: kolom kosong dilengkapi, kolom yang
- * berbeda tidak ditimpa tapi dicatat untuk dicek pengurus. Satu-satunya
- * perubahan yang langsung diterima: single → menikah.
- */
-export function updateForExisting(values: MemberFormValues, person: IntakeCandidate, now: string, today: string) {
-  const patch: Partial<Pick<Person, "birth_date" | "address" | "phone" | "marital_status" | "married_on" | "notes">> = {};
-  const conflicts: string[] = [];
-
-  if (!person.birth_date) patch.birth_date = values.birth_date;
-  else if (person.birth_date !== values.birth_date) conflicts.push(`tanggal lahir ${formatCalendarDate(values.birth_date)}`);
-
-  if (!person.address) patch.address = values.address;
-  else if (!sameText(person.address, values.address)) conflicts.push(`tempat tinggal ${values.address}`);
-
-  if (!person.phone) patch.phone = values.phone;
-  else if (phoneDigits(person.phone) !== phoneDigits(values.phone)) conflicts.push(`nomor HP ${values.phone}`);
-
-  const nowMarried = values.marital_status === "menikah" && person.marital_status !== "menikah";
-  if (!person.marital_status || nowMarried) patch.marital_status = values.marital_status;
-  else if (person.marital_status !== values.marital_status) conflicts.push(values.marital_status === "single" ? "status single" : "status menikah");
-
-  if (values.married_on) {
-    if (!person.married_on) patch.married_on = values.married_on;
-    else if (person.married_on !== values.married_on) conflicts.push(`tanggal pernikahan ${formatCalendarDate(values.married_on)}`);
-  }
-
-  if (conflicts.length) {
-    const line = `${conflictPrefix(today)} ${conflicts.join("; ")}`;
-    patch.notes = (person.notes ? `${person.notes}\n${line}` : line).slice(-4000);
-  }
-
-  return { patch: { ...patch, edited_by: FORM_EDITOR, form_filled_at: now }, conflicts };
+  const key = words(entry.full_name).join(" ");
+  return (
+    others.find((person) => entry.birth_date && person.birth_date === entry.birth_date && words(person.full_name).join(" ") === key) ?? null
+  );
 }
