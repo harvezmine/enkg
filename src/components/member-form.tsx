@@ -38,11 +38,24 @@ function newResponseId() {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
-function Field({ id, label, error, children }: { id: string; label: string; error?: string; children: ReactNode }) {
+function Field({
+  id,
+  label,
+  error,
+  optional,
+  children,
+}: {
+  id: string;
+  label: string;
+  error?: string;
+  optional?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div>
-      <label htmlFor={id} className="mb-2 block text-[15px] font-semibold text-ink">
+      <label htmlFor={id} className="mb-2 flex items-baseline justify-between gap-3 text-[15px] font-semibold text-ink">
         {label}
+        {optional && <span className="text-xs font-medium text-ink-soft/70">opsional</span>}
       </label>
       {children}
       {error && (
@@ -221,7 +234,51 @@ export function MemberForm() {
       </fieldset>
 
       {marital === "menikah" && (
-        <div className="animate-fade">
+        <div role="group" aria-labelledby="f-pasangan" className="animate-fade space-y-5 rounded-[1.5rem] bg-cream-100 p-4 sm:p-5">
+          <h2 id="f-pasangan" className="font-display text-lg font-bold text-ink">
+            Pasangan
+          </h2>
+
+          <Field id="f-spouse_name" label="Nama lengkap pasangan" error={errors.spouse_name}>
+            <input
+              id="f-spouse_name"
+              name="spouse_name"
+              autoComplete="off"
+              autoCapitalize="words"
+              maxLength={160}
+              className={INPUT}
+              {...invalid(errors, "spouse_name")}
+            />
+          </Field>
+
+          <Field id="f-spouse_birth_date" label="Tanggal lahir pasangan" error={errors.spouse_birth_date}>
+            <DateInput
+              id="f-spouse_birth_date"
+              name="spouse_birth_date"
+              max={today}
+              startView="year"
+              openYear={Number(today.slice(0, 4)) - 30}
+              placeholder="Pilih tanggal"
+              aria-label="Tanggal lahir pasangan"
+              triggerClassName={DATE_TRIGGER}
+              {...invalid(errors, "spouse_birth_date")}
+            />
+          </Field>
+
+          <Field id="f-spouse_phone" label="Nomor HP pasangan" error={errors.spouse_phone} optional>
+            <input
+              id="f-spouse_phone"
+              name="spouse_phone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="off"
+              placeholder="0812 3456 7890"
+              maxLength={40}
+              className={INPUT}
+              {...invalid(errors, "spouse_phone")}
+            />
+          </Field>
+
           <Field id="f-married_on" label="Tanggal pernikahan" error={errors.married_on}>
             <DateInput
               id="f-married_on"

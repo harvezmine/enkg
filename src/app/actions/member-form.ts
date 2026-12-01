@@ -6,7 +6,8 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 
 import { TABLES } from "@/lib/db-types";
-import { newPersonRow, parseMemberForm, responseIdOf, responseNumber, type MemberFormField } from "@/lib/member-form";
+import { newPersonRow, newSpouseRow, parseMemberForm, responseIdOf, responseNumber, type MemberFormField } from "@/lib/member-form";
+import { spouseIdOf } from "@/lib/member-form-ids";
 import { todayWib } from "@/lib/people";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -40,7 +41,11 @@ async function overLimit() {
   return recent.length > MAX_PER_WINDOW;
 }
 
-/** Setiap isian menjadi satu data jemaat baru, ber-id sama dengan ID isiannya. */
+/**
+ * Setiap isian menjadi satu data jemaat baru, ber-id sama dengan ID isiannya.
+ * Kalau menikah, pasangannya ikut menjadi data jemaat dan dicatat sebagai
+ * suami-istri (relasi "pasangan" dengan tanggal pernikahan).
+ */
 export async function submitMemberForm(_prev: MemberFormState, formData: FormData): Promise<MemberFormState> {
   // Honeypot: bot mengisi field tersembunyi ini, manusia tidak.
   if (String(formData.get("website") ?? "").trim()) return { status: "success" };
@@ -56,9 +61,22 @@ export async function submitMemberForm(_prev: MemberFormState, formData: FormDat
   const { values } = parsed;
   const id = responseIdOf(formData.get("response_id"), randomUUID);
   try {
-    const { error } = await createAdminClient().from(TABLES.people).insert(newPersonRow(id, values, new Date().toISOString()));
+    const supabase = createAdminClient();
+    const now = new Date().toISOString();
+    const spouseId = values.spouse ? spouseIdOf(id) : null;
+    const rows = [newPersonRow(id, values, now), ...(spouseId ? [newSpouseRow(spouseId, values, now)] : [])];
+
+    // Satu perintah: dua-duanya tersimpan atau tidak sama sekali.
     // 23505: ID isian ini sudah tersimpan (tombol Kirim tertekan dua kali). Data tidak ditimpa.
+    const { error } = await supabase.from(TABLES.people).insert(rows);
     if (error && error.code !== "23505") throw error;
+
+    if (spouseId) {
+      const { error: relationError } = await supabase
+        .from(TABLES.relationships)
+        .insert({ person_id: id, relative_id: spouseId, kind: "pasangan", married_on: values.married_on });
+      if (relationError && relationError.code !== "23505") throw relationError;
+    }
 
     revalidatePath("/admin");
     revalidatePath("/admin/jemaat");

@@ -8,7 +8,18 @@ import { isValidDate, phoneDigits } from "./people";
  * lama tidak pernah diubah dari formulir publik.
  */
 
-export const MEMBER_FORM_FIELDS = ["full_name", "birth_date", "address", "phone", "marital_status", "married_on"] as const;
+/** Urutan sama dengan di layar, dipakai untuk memfokuskan kolom pertama yang salah. */
+export const MEMBER_FORM_FIELDS = [
+  "full_name",
+  "birth_date",
+  "address",
+  "phone",
+  "marital_status",
+  "spouse_name",
+  "spouse_birth_date",
+  "spouse_phone",
+  "married_on",
+] as const;
 export type MemberFormField = (typeof MEMBER_FORM_FIELDS)[number];
 
 export type MemberFormValues = {
@@ -18,6 +29,8 @@ export type MemberFormValues = {
   phone: string;
   marital_status: MaritalStatus;
   married_on: string | null;
+  /** Diisi kalau menikah; pasangannya ikut tercatat sebagai jemaat. */
+  spouse: { full_name: string; birth_date: string; phone: string | null } | null;
 };
 
 export type ParsedMemberForm =
@@ -31,6 +44,9 @@ const MAX: Record<MemberFormField, number> = {
   phone: 40,
   marital_status: 10,
   married_on: 10,
+  spouse_name: 160,
+  spouse_birth_date: 10,
+  spouse_phone: 40,
 };
 
 const EARLIEST = "1900-01-01";
@@ -43,6 +59,10 @@ export function parseMemberForm(get: (key: string) => unknown, today: string): P
   const phone = read("phone");
   const marital = read("marital_status");
   const marriedOn = read("married_on");
+  const spouseName = read("spouse_name").replace(/\s+/g, " ");
+  const spouseBirth = read("spouse_birth_date");
+  const spousePhone = read("spouse_phone");
+  const validPhone = (value: string) => /^\d{8,15}$/.test(phoneDigits(value));
 
   const errors: Partial<Record<MemberFormField, string>> = {};
   if (fullName.length < 2 || !/\p{L}/u.test(fullName)) errors.full_name = "Tulis nama lengkap.";
@@ -53,11 +73,15 @@ export function parseMemberForm(get: (key: string) => unknown, today: string): P
   if (address.length < 3) errors.address = "Tulis tempat tinggal.";
 
   if (!phone) errors.phone = "Tulis nomor HP.";
-  else if (!/^\d{8,15}$/.test(phoneDigits(phone))) errors.phone = "Nomor HP belum lengkap. Contoh: 0812 3456 7890.";
+  else if (!validPhone(phone)) errors.phone = "Nomor HP belum lengkap. Contoh: 0812 3456 7890.";
 
   if (marital !== "single" && marital !== "menikah") errors.marital_status = "Pilih salah satu.";
 
   if (marital === "menikah") {
+    if (spouseName.length < 2 || !/\p{L}/u.test(spouseName)) errors.spouse_name = "Tulis nama pasangan.";
+    if (!spouseBirth) errors.spouse_birth_date = "Pilih tanggal lahir pasangan.";
+    else if (!isValidDate(spouseBirth) || spouseBirth > today || spouseBirth < EARLIEST) errors.spouse_birth_date = "Tanggal lahir belum benar.";
+    if (spousePhone && !validPhone(spousePhone)) errors.spouse_phone = "Nomor HP belum lengkap. Contoh: 0812 3456 7890.";
     if (!marriedOn) errors.married_on = "Pilih tanggal pernikahan.";
     else if (!isValidDate(marriedOn) || marriedOn > today || (isValidDate(birthDate) && marriedOn <= birthDate)) {
       errors.married_on = "Tanggal pernikahan belum benar.";
@@ -74,6 +98,7 @@ export function parseMemberForm(get: (key: string) => unknown, today: string): P
       phone,
       marital_status: marital as MaritalStatus,
       married_on: marital === "menikah" ? marriedOn : null,
+      spouse: marital === "menikah" ? { full_name: spouseName, birth_date: spouseBirth, phone: spousePhone || null } : null,
     },
   };
 }
@@ -107,6 +132,22 @@ export function newPersonRow(id: string, values: MemberFormValues, now: string) 
     status: "aktif" as const,
     edited_by: FORM_EDITOR,
     form_filled_at: now,
+  };
+}
+
+/**
+ * Pasangan dicatat sebagai jemaat sendiri (tempat tinggal disamakan). Tidak
+ * diberi form_filled_at karena bukan dia yang mengisi; tampil di admin
+ * sebagai pasangan dari isian.
+ */
+export function newSpouseRow(id: string, values: MemberFormValues, now: string) {
+  const spouse = values.spouse!;
+  return {
+    ...newPersonRow(id, values, now),
+    full_name: spouse.full_name,
+    birth_date: spouse.birth_date,
+    phone: spouse.phone,
+    form_filled_at: null,
   };
 }
 
