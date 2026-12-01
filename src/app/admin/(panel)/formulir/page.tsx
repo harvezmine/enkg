@@ -12,7 +12,7 @@ import { displayUrl, memberFormUrl, qrSvg } from "@/lib/member-form-link";
 import { selectAll } from "@/lib/people-data";
 import { formatDateShort, formatTime } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Formulir & QR" };
+export const metadata: Metadata = { title: "Pendaftaran & QR" };
 
 type Row = Pick<Person, "id" | "full_name" | "nickname" | "phone" | "birth_date" | "form_filled_at">;
 
@@ -34,14 +34,14 @@ export default async function FormulirPage() {
 
   return (
     <>
-      <AdminPageHeader title="Formulir jemaat" />
+      <AdminPageHeader title="Pendaftaran jemaat" />
 
       <Card className="p-5 sm:p-6">
         <div className="flex flex-col items-center gap-6 sm:flex-row">
           <div
             className="w-44 shrink-0 rounded-2xl bg-white p-3 ring-1 ring-ink/8 [&_svg]:block [&_svg]:h-auto [&_svg]:w-full"
             role="img"
-            aria-label="QR code formulir data jemaat"
+            aria-label="QR code formulir pendaftaran jemaat"
             dangerouslySetInnerHTML={{ __html: svg }}
           />
           <div className="min-w-0 flex-1 text-center sm:text-left">
@@ -63,10 +63,10 @@ export default async function FormulirPage() {
       </Card>
 
       <section className="mt-8">
-        <SectionTitle>Terakhir mengisi</SectionTitle>
+        <SectionTitle>Terakhir mendaftar</SectionTitle>
         <DbError error={error} />
         {!error && !entries.length ? (
-          <EmptyState title="Belum ada yang mengisi." />
+          <EmptyState title="Belum ada yang mendaftar." />
         ) : (
           entries.length > 0 && (
             <Card>

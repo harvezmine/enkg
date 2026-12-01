@@ -116,11 +116,11 @@ export type Person = {
   submission_id: string | null;
   /** "Admin" atau "Leader <nama>": siapa yang terakhir mengubah data ini. */
   edited_by: string | null;
-  /** Diisi sendiri lewat formulir data jemaat; null kalau belum diketahui. */
+  /** Diisi sendiri lewat formulir pendaftaran jemaat; null kalau belum diketahui. */
   marital_status: MaritalStatus | null;
   /** Tanggal menikah dari formulir, dipakai kalau pasangannya belum tercatat. */
   married_on: string | null;
-  /** Terakhir mengisi formulir data jemaat. */
+  /** Terakhir mengisi formulir pendaftaran jemaat. */
   form_filled_at: string | null;
   created_at: string;
   updated_at: string;

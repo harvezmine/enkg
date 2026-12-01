@@ -211,7 +211,7 @@ export async function addRelative(_prev: ActionState, fd: FormData): Promise<Act
   }
 
   const supabase = await adminDb();
-  // Tanggal menikah kosong: pakai yang pernah diisi salah satunya (mis. lewat formulir data jemaat).
+  // Tanggal menikah kosong: pakai yang pernah diisi salah satunya (mis. lewat formulir pendaftaran jemaat).
   let weddingDate = marriedOn || null;
   if (as === "pasangan" && !weddingDate) {
     const { data } = await supabase.from(TABLES.people).select("married_on").in("id", [viewerId, relativeId]).not("married_on", "is", null).limit(1);

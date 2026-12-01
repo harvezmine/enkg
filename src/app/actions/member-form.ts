@@ -65,7 +65,7 @@ export async function submitMemberForm(_prev: MemberFormState, formData: FormDat
     revalidatePath("/admin/formulir");
     return { status: "success", name: values.full_name.split(" ")[0], number: responseNumber(id) };
   } catch (error) {
-    console.error("[data-jemaat] gagal menyimpan:", (error as { message?: string }).message ?? error);
+    console.error("[daftar-jemaat] gagal menyimpan:", (error as { message?: string }).message ?? error);
     return { status: "error", message: "Maaf, data belum tersimpan. Coba lagi sebentar." };
   }
 }

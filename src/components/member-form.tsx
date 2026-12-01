@@ -5,13 +5,14 @@ import { startTransition, useActionState, useEffect, useRef, useState, type Form
 
 import { submitMemberForm, type MemberFormState } from "@/app/actions/member-form";
 import { DateInput } from "@/components/admin/controls/date-time";
+import { site } from "@/content/site";
 import { Icon } from "@/components/icons";
 import { MEMBER_FORM_FIELDS, parseMemberForm, type MemberFormField } from "@/lib/member-form";
 import { todayWib } from "@/lib/people";
 import { cn } from "@/lib/utils";
 
 /*
- * Formulir data jemaat publik (/data-jemaat), dibuka dari QR code. Dicek di
+ * Formulir pendaftaran jemaat publik (/daftar-jemaat), dibuka dari QR code. Dicek di
  * browser dengan aturan yang sama dengan server, jadi kesalahan langsung
  * terlihat tanpa menunggu kiriman.
  */
@@ -108,7 +109,7 @@ export function MemberForm() {
           <Icon.check className="h-8 w-8" />
         </span>
         <h2 className="font-display mt-5 text-2xl font-bold text-ink">Terima kasih{state.name ? `, ${state.name}` : ""}!</h2>
-        <p className="mt-2 text-ink-soft">Datamu sudah kami terima.</p>
+        <p className="mt-2 text-ink-soft">Pendaftaranmu sudah kami terima.</p>
         {state.number && <p className="tabular mt-1 text-xs text-ink-soft/70">No. {state.number}</p>}
         <div className="mt-8 grid gap-2">
           <button
@@ -123,7 +124,7 @@ export function MemberForm() {
           >
             Isi untuk keluarga lain
           </button>
-          <Link href="/" className="inline-flex h-12 items-center justify-center rounded-full text-[15px] font-semibold text-navy-700">
+          <Link href={site.url} className="inline-flex h-12 items-center justify-center rounded-full text-[15px] font-semibold text-navy-700">
             Ke situs ENKG
           </Link>
         </div>

@@ -2,7 +2,7 @@ import type { MaritalStatus, Person } from "./db-types";
 import { isValidDate, phoneDigits } from "./people";
 
 /*
- * Formulir data jemaat publik (/data-jemaat). Murni, tanpa database: dipakai
+ * Formulir pendaftaran jemaat publik (/daftar-jemaat). Murni, tanpa database: dipakai
  * di browser untuk cek isian sebelum dikirim, dan lagi di server sebelum
  * disimpan. Seperti Google Form: setiap isian menjadi data baru dan data
  * lama tidak pernah diubah dari formulir publik.
@@ -110,7 +110,7 @@ export function newPersonRow(id: string, values: MemberFormValues, now: string) 
   };
 }
 
-export const FORM_EDITOR = "Formulir data jemaat";
+export const FORM_EDITOR = "Formulir pendaftaran jemaat";
 
 /* ── Kemungkinan dobel (hanya ditandai, tidak pernah digabung otomatis) ───── */
 

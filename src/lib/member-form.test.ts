@@ -65,7 +65,7 @@ describe("ID isian", () => {
 
   it("setiap isian = data jemaat baru ber-id ID isiannya", () => {
     const values = { full_name: "Kezia Wijaya", birth_date: "2001-08-17", address: "Sunter", phone: "0857", marital_status: "menikah" as const, married_on: "2024-10-12" };
-    expect(newPersonRow("id-1", values, NOW)).toEqual({ id: "id-1", ...values, status: "aktif", edited_by: "Formulir data jemaat", form_filled_at: NOW });
+    expect(newPersonRow("id-1", values, NOW)).toEqual({ id: "id-1", ...values, status: "aktif", edited_by: "Formulir pendaftaran jemaat", form_filled_at: NOW });
   });
 });
 
